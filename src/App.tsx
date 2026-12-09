@@ -11,6 +11,7 @@ export default function App() {
   const [posts, setPosts] = useState<Post[]>([])
   const [error, setError] = useState<string | null>(null)
   const [user, setUser] = useState<string | null>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [title, setTitle] = useState('')
@@ -24,33 +25,47 @@ export default function App() {
     if (error) setError(error.message)
     else { setError(null); setPosts((data ?? []) as Post[]) }
   }
+  async function checkAdmin() {
+    const { data } = await backend.from('admins').select('user_id')
+    setIsAdmin((data ?? []).length > 0)
+  }
   useEffect(() => { load() }, [])
 
+  async function afterAuth(who: string) {
+    setUser(who)
+    await checkAdmin()
+    await load()
+  }
   async function signUp() {
     const { error } = await backend.auth.signUp.email({ email, password, name: email })
     if (error) setError(error.message ?? 'Sign-up failed')
-    else { setUser(email); load() }
+    else afterAuth(email)
   }
   async function signIn() {
     const { error } = await backend.auth.signIn.email({ email, password })
     if (error) setError(error.message ?? 'Sign-in failed')
-    else { setUser(email); load() }
+    else afterAuth(email)
   }
   async function signOut() {
     await backend.auth.signOut()
-    setUser(null); load()
+    setUser(null); setIsAdmin(false); load()
   }
   async function add() {
     const { error } = await backend.from('content').insert({ title, body, status: 'draft' })
     if (error) setError(error.message)
     else { setTitle(''); setBody(''); load() }
   }
+  async function publish(id: string) {
+    const { error } = await backend.from('content').update({ status: 'published' }).eq('id', id)
+    if (error) setError(error.message)
+    else load()
+  }
 
   return (
     <main style={{ maxWidth: 640, margin: '2rem auto', fontFamily: 'sans-serif' }}>
       <h1>Content Management System</h1>
       {user ? (
-        <p>Signed in as {user} <button onClick={signOut}>Sign out</button></p>
+        <p>Signed in as {user} ({isAdmin ? 'administrator' : 'contributor'}) <button onClick={signOut}>Sign out</button></p>
       ) : (
         <p>
           <input placeholder="email" value={email} onChange={(e) => setEmail(e.target.value)} />{' '}
@@ -71,6 +86,9 @@ export default function App() {
           <h2>{p.title}</h2>
           <p>{p.body}</p>
           <small>{p.status} · {new Date(p.created_at).toLocaleString()}</small>
+          {isAdmin && p.status === 'draft' && (
+            <p><button onClick={() => publish(p.id)}>Publish</button></p>
+          )}
         </article>
       ))}
     </main>
