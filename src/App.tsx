@@ -29,7 +29,18 @@ export default function App() {
     const { data } = await backend.from('admins').select('user_id')
     setIsAdmin((data ?? []).length > 0)
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+  async function init() {
+    const { data } = await backend.auth.getSession()
+    const session = data?.session
+    if (session?.user) {
+      setUser(session.user.email)
+      await checkAdmin()
+    }
+    await load()
+  }
+  init()
+}, [])
 
   async function afterAuth(who: string) {
     setUser(who)
