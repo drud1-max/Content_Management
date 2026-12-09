@@ -11,7 +11,8 @@
   },
   "backend": {
     "auth": {
-      "appName": "Content Management System"
+      "appName": "Content Management System",
+      "emailAndPassword": { "enabled": true }
     }
   }
 }

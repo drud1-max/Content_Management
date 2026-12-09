@@ -10,24 +10,62 @@ type Post = { id: string; title: string; body: string | null; status: string; cr
 export default function App() {
   const [posts, setPosts] = useState<Post[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [user, setUser] = useState<string | null>(null)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
 
-  useEffect(() => {
-    backend
+  async function load() {
+    const { data, error } = await backend
       .from('content')
       .select('id, title, body, status, created_at')
       .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (error) setError(error.message)
-        else setPosts((data ?? []) as Post[])
-      })
-  }, [])
+    if (error) setError(error.message)
+    else { setError(null); setPosts((data ?? []) as Post[]) }
+  }
+  useEffect(() => { load() }, [])
+
+  async function signUp() {
+    const { error } = await backend.auth.signUp.email({ email, password, name: email })
+    if (error) setError(error.message ?? 'Sign-up failed')
+    else { setUser(email); load() }
+  }
+  async function signIn() {
+    const { error } = await backend.auth.signIn.email({ email, password })
+    if (error) setError(error.message ?? 'Sign-in failed')
+    else { setUser(email); load() }
+  }
+  async function signOut() {
+    await backend.auth.signOut()
+    setUser(null); load()
+  }
+  async function add() {
+    const { error } = await backend.from('content').insert({ title, body, status: 'draft' })
+    if (error) setError(error.message)
+    else { setTitle(''); setBody(''); load() }
+  }
 
   return (
     <main style={{ maxWidth: 640, margin: '2rem auto', fontFamily: 'sans-serif' }}>
       <h1>Content Management System</h1>
-      <p>Guest view: published content only</p>
+      {user ? (
+        <p>Signed in as {user} <button onClick={signOut}>Sign out</button></p>
+      ) : (
+        <p>
+          <input placeholder="email" value={email} onChange={(e) => setEmail(e.target.value)} />{' '}
+          <input placeholder="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />{' '}
+          <button onClick={signIn}>Sign in</button> <button onClick={signUp}>Sign up</button>
+        </p>
+      )}
+      {user && (
+        <p>
+          <input placeholder="title" value={title} onChange={(e) => setTitle(e.target.value)} />{' '}
+          <input placeholder="body" value={body} onChange={(e) => setBody(e.target.value)} />{' '}
+          <button onClick={add} disabled={!title}>Add draft</button>
+        </p>
+      )}
       {error && <p style={{ color: 'crimson' }}>Error: {error}</p>}
-      {!error && posts.length === 0 && <p>No published content yet.</p>}
       {posts.map((p) => (
         <article key={p.id}>
           <h2>{p.title}</h2>
