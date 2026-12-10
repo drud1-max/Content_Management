@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@aws-amplifygen3/backend-client-js'
 
-const backendUrl = import.meta.env.VITE_AMPLIFY_BACKEND_URL ?? 'http://localhost:3001'
-const publishableKey = import.meta.env.VITE_AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? 'hpk_v1.local'
+const backendUrl = import.meta.env.AMPLIFY_BACKEND_URL
+const publishableKey = import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY
 const backend = createClient(backendUrl, publishableKey)
 
 type Post = {
@@ -71,7 +71,7 @@ export default function App() {
     const { data } = await backend.auth.getSession()
     const session = data?.session
     if (session?.user) {
-      setUser(session.user.email)
+      setUser(session.user.email ?? null)
       setUserId(session.user.id)
       await checkAdmin()
       await loadProfile(session.user.id)
